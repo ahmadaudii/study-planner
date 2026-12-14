@@ -30,7 +30,7 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
      * stateIn keeps one shared value for the screen, starts collecting while
      * somebody is subscribed, waits 5 seconds before stopping (so a rotation
      * does not restart the query), and shows Loading until the first list
-     * arrives. Same shape as the deck's TaskViewModel.
+     * arrives.
      */
     val uiState: StateFlow<TasksUiState> = repository.tasks
         .map { tasks -> TasksUiState.Content(tasks) }
@@ -41,7 +41,7 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
         )
 
     /** Create a task. Called when the user presses Add. */
-    fun addTask(title: String, course: String) {
+    fun addTask(title: String, course: String, dueDate: Long?) {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return
 
@@ -52,7 +52,8 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
                 TaskEntity(
                     id = UUID.randomUUID().toString(),
                     title = cleanTitle,
-                    course = if (cleanCourse.isEmpty()) "No course" else cleanCourse
+                    course = if (cleanCourse.isEmpty()) "No course" else cleanCourse,
+                    dueDate = dueDate
                 )
             )
         }

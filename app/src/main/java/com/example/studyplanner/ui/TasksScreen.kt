@@ -10,13 +10,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +63,9 @@ fun TasksScreen(viewModel: TasksViewModel) {
         ) {
 
             AddTaskForm(
-                onAdd = { title, course -> viewModel.addTask(title, course) }
+                onAdd = { title, course, dueDate ->
+                    viewModel.addTask(title, course, dueDate)
+                }
             )
 
             HorizontalDivider()
@@ -119,16 +126,19 @@ fun TasksScreen(viewModel: TasksViewModel) {
 /**
  * The "create a task" form.
  *
- * The two text fields are temporary UI values, so they live here and not in the
- * ViewModel (Storage and persistence deck, slide "Campus Companion: one screen,
- * several kinds of state"). rememberSaveable keeps what the user has typed if
- * the screen is recreated, for example on rotation.
+ * The typed text and the chosen date are temporary UI values, so they live here
+ * and not in the ViewModel (Storage and persistence deck, slide "Campus
+ * Companion: one screen, several kinds of state"). rememberSaveable keeps them
+ * if the screen is recreated, for example on rotation.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddTaskForm(onAdd: (String, String) -> Unit) {
+private fun AddTaskForm(onAdd: (String, String, Long?) -> Unit) {
 
     var title by rememberSaveable { mutableStateOf("") }
     var course by rememberSaveable { mutableStateOf("") }
+    var dueDate by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
@@ -151,15 +161,58 @@ private fun AddTaskForm(onAdd: (String, String) -> Unit) {
             modifier = Modifier.fillMaxWidth()
         )
 
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = { showDatePicker = true }) {
+                Text(if (dueDate == null) "Pick a deadline" else formatDueDate(dueDate))
+            }
+            if (dueDate != null) {
+                TextButton(onClick = { dueDate = null }) {
+                    Text("Clear")
+                }
+            }
+        }
+
         Button(
             onClick = {
-                onAdd(title, course)   // report the event upward
-                title = ""             // then clear the form
+                onAdd(title, course, dueDate)   // report the event upward
+                title = ""                      // then clear the form
                 course = ""
+                dueDate = null
             },
             enabled = title.isNotBlank()
         ) {
             Text("Add task")
+        }
+    }
+
+    // The dialog is part of the form's description, so it is written here and
+    // appears only while showDatePicker is true.
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState()
+
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val picked = datePickerState.selectedDateMillis
+                        dueDate = if (picked == null) null else pickedDateToLocalMidnight(picked)
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 }
@@ -197,6 +250,19 @@ fun TaskRow(
             Text(
                 text = task.course,
                 style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = dueLabel(task.dueDate),
+                style = MaterialTheme.typography.bodySmall,
+                color = when {
+                    // A finished task is never urgent, whatever its date says.
+                    task.completed -> MaterialTheme.colorScheme.onSurfaceVariant
+                    dueStatusOf(task.dueDate) == DueStatus.OVERDUE ->
+                        MaterialTheme.colorScheme.error
+                    dueStatusOf(task.dueDate) == DueStatus.TODAY ->
+                        MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
             )
         }
     }

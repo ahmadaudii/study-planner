@@ -9,9 +9,9 @@ import androidx.room.PrimaryKey
  * This is a data class (Kotlin classes deck) and a Room entity
  * (Storage and persistence deck, slide "Room model: Entity").
  *
- * dueDate is kept nullable because the deadline field belongs to a later
- * milestone. The DAO query already orders by it, so nothing has to change
- * when we start collecting a date.
+ * dueDate stays nullable because a task does not have to have a deadline.
+ * The DAO query orders by it, so tasks with a deadline sort by date and the
+ * ones without fall into place around them.
  */
 @Entity(tableName = "tasks")
 data class TaskEntity(
