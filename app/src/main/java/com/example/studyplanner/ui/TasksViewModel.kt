@@ -19,8 +19,11 @@ import java.util.UUID
  * (ViewModel/MVVM deck, slides "The ViewModel exposes state" and
  * "Events travel upward").
  *
- * The UI reads uiState and calls addTask / toggle. It never writes state
- * directly and never touches the repository.
+ * Both screens (the list and the Edit screen) share this one ViewModel,
+ * because both show the same tasks.
+ *
+ * The UI reads uiState and calls addTask / toggle / updateTask / deleteTask.
+ * It never writes state directly and never touches the repository.
  */
 class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
 
@@ -45,18 +48,60 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return
 
-        val cleanCourse = course.trim()
-
         viewModelScope.launch {
             repository.save(
                 TaskEntity(
                     id = UUID.randomUUID().toString(),
                     title = cleanTitle,
-                    course = if (cleanCourse.isEmpty()) "No course" else cleanCourse,
+                    course = cleanCourse(course),
                     dueDate = dueDate
                 )
             )
         }
+    }
+
+    /**
+     * Save the changes made on the Edit screen.
+     *
+     * The same rules as addTask apply, so a task can never be edited into a
+     * state it could not have been created in: an empty title is refused and
+     * an empty course becomes "No course".
+     *
+     * copy() makes a new TaskEntity with only these three values changed
+     * (Compose lists deck, slide "copy() supports an updated version"). The id
+     * and the completed flag are carried over untouched, so the database
+     * replaces the same row and a ticked task stays ticked.
+     *
+     * The empty-title check here and the Save button's `enabled` rule in
+     * EditTaskScreen must stay the same. If they ever differed, the button
+     * could allow a save that this function quietly refuses.
+     */
+    fun updateTask(task: TaskEntity, title: String, course: String, dueDate: Long?) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return
+
+        viewModelScope.launch {
+            repository.save(
+                task.copy(
+                    title = cleanTitle,
+                    course = cleanCourse(course),
+                    dueDate = dueDate
+                )
+            )
+        }
+    }
+
+    /** Remove a task for good. The list redraws when the database re-emits. */
+    fun deleteTask(task: TaskEntity) {
+        viewModelScope.launch {
+            repository.delete(task.id)
+        }
+    }
+
+    /** One place for the course rule, shared by addTask and updateTask. */
+    private fun cleanCourse(course: String): String {
+        val trimmed = course.trim()
+        return if (trimmed.isEmpty()) "No course" else trimmed
     }
 
     /** Flip one task between done and not done. */

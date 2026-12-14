@@ -74,3 +74,26 @@ fun pickedDateToLocalMidnight(utcMillis: Long): Long {
     local.set(Calendar.MILLISECOND, 0)
     return local.timeInMillis
 }
+
+/**
+ * The opposite of pickedDateToLocalMidnight.
+ *
+ * When the Edit screen opens the date picker on a deadline we already saved,
+ * the picker expects midnight UTC on that day. We read the day from our
+ * local-midnight value and build midnight UTC on the same day, so the picker
+ * highlights the right date whatever the phone's time zone is.
+ */
+fun localMidnightToPickerMillis(localMillis: Long): Long {
+    val local = Calendar.getInstance()
+    local.timeInMillis = localMillis
+
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+    utc.clear()
+    utc.set(
+        local.get(Calendar.YEAR),
+        local.get(Calendar.MONTH),
+        local.get(Calendar.DAY_OF_MONTH),
+        0, 0, 0
+    )
+    return utc.timeInMillis
+}

@@ -14,7 +14,14 @@ class TaskRepository(private val dao: TaskDao) {
 
     val tasks: Flow<List<TaskEntity>> = dao.observeAll()
 
+    /**
+     * Used for both a new task and an edited one. Upsert means "insert, or
+     * replace the row that already has this id", so an edited task keeps its
+     * place in the table instead of becoming a second copy.
+     */
     suspend fun save(task: TaskEntity) = dao.upsert(task)
+
+    suspend fun delete(id: String) = dao.deleteById(id)
 
     suspend fun setCompleted(id: String, completed: Boolean) =
         dao.updateCompleted(id, completed)

@@ -61,6 +61,14 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
+    // --- Navigation Compose: NavHost, routes, back stack (Navigation Compose deck) ---
+    // The deck's live build uses 2.10.2. That version needs Kotlin 2.1 and
+    // Compose 1.10, newer than this project's Kotlin 2.0.21 and Compose BOM
+    // 2024.10.01. 2.8.9 is built for the same Compose version as our BOM and
+    // has the same functions the deck uses (rememberNavController, NavHost,
+    // composable, navigate, popBackStack).
+    implementation("androidx.navigation:navigation-compose:2.8.9")
+
     // --- Room: the local database (Storage and persistence deck) ---
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

@@ -27,4 +27,11 @@ interface TaskDao {
     /** Change only the completed column of one row. */
     @Query("UPDATE tasks SET completed = :completed WHERE id = :id")
     suspend fun updateCompleted(id: String, completed: Boolean)
+
+    /**
+     * Remove one task for good. Written as a @Query in the same style as
+     * updateCompleted: plain SQL, one row picked by its id.
+     */
+    @Query("DELETE FROM tasks WHERE id = :id")
+    suspend fun deleteById(id: String)
 }

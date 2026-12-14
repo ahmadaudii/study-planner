@@ -3,11 +3,9 @@ package com.example.studyplanner
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.studyplanner.data.AppDatabase
 import com.example.studyplanner.data.TaskRepository
-import com.example.studyplanner.ui.TasksScreen
-import com.example.studyplanner.ui.TasksViewModel
+import com.example.studyplanner.ui.StudyPlannerApp
 import com.example.studyplanner.ui.theme.StudyPlannerTheme
 
 /**
@@ -19,6 +17,10 @@ import com.example.studyplanner.ui.theme.StudyPlannerTheme
  * This file also builds the database and the repository once and hands the
  * repository down, which is what the decks mean by "use constructor parameters
  * directly" instead of a dependency injection library.
+ *
+ * It does not decide which screen is visible. StudyPlannerApp (AppNavHost.kt)
+ * owns navigation (Navigation Compose deck, slide "One Activity hosts the
+ * navigation graph").
  */
 class MainActivity : ComponentActivity() {
 
@@ -30,10 +32,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             StudyPlannerTheme {
-                val viewModel: TasksViewModel = viewModel(
-                    factory = TasksViewModel.provideFactory(repository)
-                )
-                TasksScreen(viewModel = viewModel)
+                StudyPlannerApp(repository = repository)
             }
         }
     }

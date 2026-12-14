@@ -10,8 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +19,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,10 +38,18 @@ import com.example.studyplanner.data.TaskEntity
  * It does two things only: it renders the state it is given, and it reports
  * events (Compose fundamentals deck: "composables should describe UI from
  * inputs"). Every decision happens in the ViewModel.
+ *
+ * onOpenTask is how this screen says "the user wants to edit this task". The
+ * screen does not know how navigation works; the NavHost in AppNavHost.kt
+ * decides what that means (Navigation Compose deck, slide "Screens receive
+ * intent through callbacks").
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TasksScreen(viewModel: TasksViewModel) {
+fun TasksScreen(
+    viewModel: TasksViewModel,
+    onOpenTask: (TaskEntity) -> Unit
+) {
 
     // Subscribe to the ViewModel's state. The screen redraws on each emission.
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -112,7 +117,8 @@ fun TasksScreen(viewModel: TasksViewModel) {
                             ) { task ->
                                 TaskRow(
                                     task = task,
-                                    onToggle = { selected -> viewModel.toggle(selected) }
+                                    onToggle = { selected -> viewModel.toggle(selected) },
+                                    onOpen = { selected -> onOpenTask(selected) }
                                 )
                             }
                         }
@@ -131,7 +137,6 @@ fun TasksScreen(viewModel: TasksViewModel) {
  * Companion: one screen, several kinds of state"). rememberSaveable keeps them
  * if the screen is recreated, for example on rotation.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddTaskForm(onAdd: (String, String, Long?) -> Unit) {
 
@@ -188,45 +193,35 @@ private fun AddTaskForm(onAdd: (String, String, Long?) -> Unit) {
         }
     }
 
-    // The dialog is part of the form's description, so it is written here and
-    // appears only while showDatePicker is true.
+    // The pop-up is part of the form's description, so it is written here and
+    // appears only while showDatePicker is true. The pop-up itself lives in
+    // DeadlinePickerDialog.kt because the Edit screen uses it too.
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState()
-
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val picked = datePickerState.selectedDateMillis
-                        dueDate = if (picked == null) null else pickedDateToLocalMidnight(picked)
-                        showDatePicker = false
-                    }
-                ) {
-                    Text("OK")
-                }
+        DeadlinePickerDialog(
+            initialDate = dueDate,
+            onPicked = { picked ->
+                dueDate = picked
+                showDatePicker = false
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+            onDismiss = { showDatePicker = false }
+        )
     }
 }
 
 /**
  * One row.
  *
- * It receives one task and one callback. It owns neither the list nor the state
+ * It receives one task and two callbacks. It owns neither the list nor the state
  * (Compose lists deck, slide "Workshop step 2: build TaskRow").
+ *
+ * The Edit button is a plain Button-style onClick, which is what the decks
+ * teach; it reports "open this task" and nothing else.
  */
 @Composable
 fun TaskRow(
     task: TaskEntity,
-    onToggle: (TaskEntity) -> Unit
+    onToggle: (TaskEntity) -> Unit,
+    onOpen: (TaskEntity) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -237,7 +232,9 @@ fun TaskRow(
             onCheckedChange = { onToggle(task) }
         )
 
-        Column {
+        // weight(1f) lets the text take the free width, which pushes the Edit
+        // button to the right-hand edge of the row.
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = task.title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -265,6 +262,10 @@ fun TaskRow(
                 }
             )
         }
+
+        TextButton(onClick = { onOpen(task) }) {
+            Text("Edit")
+        }
     }
 }
 
@@ -278,7 +279,8 @@ private fun TaskRowPreview() {
     Column {
         TaskRow(
             task = TaskEntity(id = "1", title = "Review Kotlin", course = "Mobile Dev"),
-            onToggle = { }
+            onToggle = { },
+            onOpen = { }
         )
         TaskRow(
             task = TaskEntity(
@@ -287,7 +289,8 @@ private fun TaskRowPreview() {
                 course = "Project",
                 completed = true
             ),
-            onToggle = { }
+            onToggle = { },
+            onOpen = { }
         )
     }
 }
