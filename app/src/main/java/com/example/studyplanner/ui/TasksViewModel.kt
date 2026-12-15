@@ -10,6 +10,7 @@ import com.example.studyplanner.data.TaskRepository
 import com.example.studyplanner.reminders.ReminderScheduler
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,6 +52,31 @@ class TasksViewModel(
             SharingStarted.WhileSubscribed(5_000),
             TasksUiState.Loading
         )
+
+    /**
+     * When the list screen is created, give every task its reminder if it
+     * has none yet.
+     *
+     * Tasks saved before reminders existed (feature 5) would otherwise never
+     * remind. first() waits for the first list the database sends (Room's
+     * Flow, Storage and Persistence deck) and then stops listening, like
+     * LINQ's First() in C#. The work runs in viewModelScope.launch (ViewModel
+     * + Coroutines deck), so it never blocks the screen.
+     *
+     * It runs each time this ViewModel is created: when the app opens, but
+     * not after a rotation (the ViewModel survives it). Running it again is
+     * harmless: bookIfMissing never changes an existing booking and never
+     * shows a notification by itself.
+     *
+     * launch returns a Job, a handle on the running work (like a Task in C#).
+     * We keep it so tick, edit and delete can wait for it, see below.
+     */
+    private val startupBooking = viewModelScope.launch {
+        val tasks = repository.tasks.first()
+        for (task in tasks) {
+            reminders.bookIfMissing(task)
+        }
+    }
 
     /** Create a task. Called when the user presses Add. */
     fun addTask(title: String, course: String, dueDate: Long?) {
@@ -97,6 +123,11 @@ class TasksViewModel(
         )
 
         viewModelScope.launch {
+            // Wait until the start-up booking above has finished (like
+            // `await` on a Task in C#). Otherwise, in the split second after
+            // the app opens, it could book a reminder from the old list
+            // after this change had cancelled it.
+            startupBooking.join()
             repository.save(updated)
             // Re-book with the new title and date, or cancel if the deadline
             // was cleared.
@@ -107,6 +138,7 @@ class TasksViewModel(
     /** Remove a task for good. The list redraws when the database re-emits. */
     fun deleteTask(task: TaskEntity) {
         viewModelScope.launch {
+            startupBooking.join()  // see updateTask
             repository.delete(task.id)
             reminders.cancel(task.id)
         }
@@ -121,6 +153,7 @@ class TasksViewModel(
     /** Flip one task between done and not done. */
     fun toggle(task: TaskEntity) {
         viewModelScope.launch {
+            startupBooking.join()  // see updateTask
             repository.setCompleted(task.id, !task.completed)
             // Ticked: the reminder is cancelled. Unticked: it is booked again
             // if the deadline is today or later.

@@ -15,9 +15,20 @@ import java.util.TimeZone
  */
 enum class DueStatus { NONE, OVERDUE, TODAY, UPCOMING }
 
-/** Midnight at the start of today, on this phone's clock. */
-private fun startOfToday(): Long {
+/**
+ * Midnight at the start of a day, on this phone's clock.
+ * startOfDay(0) is the start of today, startOfDay(1) the start of tomorrow.
+ *
+ * The day is moved first, then the time is set to 00:00. Why not simply
+ * "start of today + 24 hours"? Because not every day lasts 24 hours. In
+ * Beirut, on the last Sunday of March the clocks jump from 00:00 to 01:00, so
+ * that day lasts 23 hours and "+ 24 hours" lands on Monday 01:00: a task due
+ * on Monday would then count as "due today". Setting 00:00 on tomorrow's date
+ * directly gives the right moment on every day of the year.
+ */
+private fun startOfDay(daysFromToday: Int): Long {
     val calendar = Calendar.getInstance()
+    calendar.add(Calendar.DAY_OF_MONTH, daysFromToday)
     calendar.set(Calendar.HOUR_OF_DAY, 0)
     calendar.set(Calendar.MINUTE, 0)
     calendar.set(Calendar.SECOND, 0)
@@ -25,14 +36,12 @@ private fun startOfToday(): Long {
     return calendar.timeInMillis
 }
 
-private const val ONE_DAY_IN_MILLIS = 24L * 60L * 60L * 1000L
-
 /** Is this deadline in the past, today, or still ahead? */
 fun dueStatusOf(dueDate: Long?): DueStatus {
     if (dueDate == null) return DueStatus.NONE
 
-    val todayStart = startOfToday()
-    val tomorrowStart = todayStart + ONE_DAY_IN_MILLIS
+    val todayStart = startOfDay(0)
+    val tomorrowStart = startOfDay(1)
 
     return when {
         dueDate < todayStart -> DueStatus.OVERDUE
