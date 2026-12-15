@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,7 +38,9 @@ import com.example.studyplanner.data.TaskEntity
  *
  * It does two things only: it renders the state it is given, and it reports
  * events (Compose fundamentals deck: "composables should describe UI from
- * inputs"). Every decision happens in the ViewModel.
+ * inputs"). Every decision about the data happens in the ViewModel. The one
+ * thing the screen decides is which rows to show for the selected filter,
+ * because the filter is a UI choice (see TaskFilter.kt).
  *
  * onOpenTask is how this screen says "the user wants to edit this task". The
  * screen does not know how navigation works; the NavHost in AppNavHost.kt
@@ -53,6 +56,12 @@ fun TasksScreen(
 
     // Subscribe to the ViewModel's state. The screen redraws on each emission.
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Which filter chip is selected. It is a UI choice, not application data,
+    // so it lives here and not in the ViewModel. rememberSaveable keeps it
+    // through rotation (Storage and persistence deck: "Selected filter after
+    // rotation -> rememberSaveable").
+    var selectedFilter by rememberSaveable { mutableStateOf(TaskFilter.ALL) }
 
     Scaffold(
         topBar = {
@@ -70,6 +79,10 @@ fun TasksScreen(
             AddTaskForm(
                 onAdd = { title, course, dueDate ->
                     viewModel.addTask(title, course, dueDate)
+                    // Show every task again, so the new one is always visible.
+                    // Otherwise a task added while "Done" is selected would be
+                    // saved but hidden, which looks like the Add button failed.
+                    selectedFilter = TaskFilter.ALL
                 }
             )
 
@@ -92,6 +105,7 @@ fun TasksScreen(
 
                 is TasksUiState.Content -> {
 
+                    // The counter always counts every task, whatever the filter.
                     val doneCount = state.tasks.count { task -> task.completed }
 
                     Text(
@@ -99,9 +113,19 @@ fun TasksScreen(
                         style = MaterialTheme.typography.titleMedium
                     )
 
-                    if (state.tasks.isEmpty()) {
+                    FilterRow(
+                        selected = selectedFilter,
+                        onSelect = { filter -> selectedFilter = filter }
+                    )
+
+                    // The rows to draw: the database's list, minus the ones the
+                    // selected filter hides. Worked out again on every new list,
+                    // so a task ticked under "Today" leaves it straight away.
+                    val shownTasks = filterTasks(state.tasks, selectedFilter)
+
+                    if (shownTasks.isEmpty()) {
                         Text(
-                            text = "No tasks yet. Add your first one above.",
+                            text = selectedFilter.emptyMessage,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     } else {
@@ -112,7 +136,7 @@ fun TasksScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(
-                                items = state.tasks,
+                                items = shownTasks,
                                 key = { task -> task.id }
                             ) { task ->
                                 TaskRow(
@@ -209,6 +233,28 @@ private fun AddTaskForm(onAdd: (String, String, Long?) -> Unit) {
 }
 
 /**
+ * The four filter chips: All, Today, Overdue, Done.
+ *
+ * FilterChip is the Material 3 component for "pick one of a few filters". It
+ * comes with the material3 library the app already uses; the decks do not
+ * show it by name. Like TaskRow, it owns no state: it is told which chip is
+ * selected and reports a tap through onSelect.
+ */
+@Composable
+private fun FilterRow(selected: TaskFilter, onSelect: (TaskFilter) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // TaskFilter.entries is the list of every value of the enum, in order.
+        for (filter in TaskFilter.entries) {
+            FilterChip(
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+                label = { Text(filter.label) }
+            )
+        }
+    }
+}
+
+/**
  * One row.
  *
  * It receives one task and two callbacks. It owns neither the list nor the state
@@ -293,4 +339,15 @@ private fun TaskRowPreview() {
             onOpen = { }
         )
     }
+}
+
+/**
+ * Preview of the filter chips, with Today selected, so their look can be
+ * checked without the emulator (Compose fundamentals deck, slide "Preview
+ * before running the app").
+ */
+@Preview(showBackground = true)
+@Composable
+private fun FilterRowPreview() {
+    FilterRow(selected = TaskFilter.TODAY, onSelect = { })
 }
