@@ -69,6 +69,15 @@ dependencies {
     // composable, navigate, popBackStack).
     implementation("androidx.navigation:navigation-compose:2.8.9")
 
+    // --- Retrofit + Gson: talking to a web API (Network data with Retrofit deck) ---
+    // Retrofit turns an interface with @GET into a real HTTP request. The
+    // converter reads the JSON reply into Kotlin data classes. The Retrofit
+    // deck shows the kotlinx converter, which needs an extra Gradle plugin;
+    // Gson needs none and is taught in the Network Requests deck
+    // (@SerializedName), so it is the one used here.
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
     // --- Room: the local database (Storage and persistence deck) ---
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

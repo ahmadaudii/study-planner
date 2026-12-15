@@ -11,13 +11,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.studyplanner.data.TaskRepository
+import com.example.studyplanner.data.holidays.HolidaysRepository
 
 /**
- * The whole app: two screens and the way between them.
+ * The whole app: three screens and the way between them.
  *
  * Navigation Compose deck, slides "One Activity hosts the navigation graph"
  * and "A minimal NavHost maps routes to screens":
- *   - route        a plain string naming a place: "tasks" or "edit"
+ *   - route        a plain string naming a place: "tasks", "edit" or
+ *                  "holidays"
  *   - destination  the screen drawn for a route
  *   - NavHost      the container that shows the current destination
  *   - NavController the object that moves between routes and keeps the
@@ -28,7 +30,10 @@ import com.example.studyplanner.data.TaskRepository
  * callbacks that say what the user wants.
  */
 @Composable
-fun StudyPlannerApp(repository: TaskRepository) {
+fun StudyPlannerApp(
+    repository: TaskRepository,
+    holidaysRepository: HolidaysRepository
+) {
 
     // One ViewModel for both screens, because both show the same tasks.
     // It is created here, above the NavHost, so the list and the Edit screen
@@ -72,6 +77,34 @@ fun StudyPlannerApp(repository: TaskRepository) {
                     if (isOnTop("tasks")) {
                         selectedTaskId = task.id
                         navController.navigate("edit")
+                    }
+                },
+                onOpenHolidays = {
+                    if (isOnTop("tasks")) {
+                        navController.navigate("holidays")
+                    }
+                }
+            )
+        }
+
+        composable("holidays") {
+            // This ViewModel is created here, inside the route, and not above
+            // the NavHost like TasksViewModel: only this screen uses it. It
+            // then lives as long as this screen is on the Back stack (it
+            // survives rotation) and is cleared when the user goes back,
+            // which also cancels a download still in progress.
+            val holidaysViewModel: HolidaysViewModel = viewModel(
+                factory = HolidaysViewModel.provideFactory(holidaysRepository)
+            )
+            val holidaysState by holidaysViewModel.uiState.collectAsStateWithLifecycle()
+
+            HolidaysScreen(
+                uiState = holidaysState,
+                year = holidaysViewModel.year,
+                onRetry = { holidaysViewModel.retry() },
+                onBack = {
+                    if (isOnTop("holidays")) {
+                        navController.popBackStack()
                     }
                 }
             )

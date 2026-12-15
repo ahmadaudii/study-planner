@@ -42,7 +42,8 @@ import com.example.studyplanner.data.TaskEntity
  * thing the screen decides is which rows to show for the selected filter,
  * because the filter is a UI choice (see TaskFilter.kt).
  *
- * onOpenTask is how this screen says "the user wants to edit this task". The
+ * onOpenTask is how this screen says "the user wants to edit this task", and
+ * onOpenHolidays "the user wants to see the holidays". The
  * screen does not know how navigation works; the NavHost in AppNavHost.kt
  * decides what that means (Navigation Compose deck, slide "Screens receive
  * intent through callbacks").
@@ -51,7 +52,8 @@ import com.example.studyplanner.data.TaskEntity
 @Composable
 fun TasksScreen(
     viewModel: TasksViewModel,
-    onOpenTask: (TaskEntity) -> Unit
+    onOpenTask: (TaskEntity) -> Unit,
+    onOpenHolidays: () -> Unit
 ) {
 
     // Subscribe to the ViewModel's state. The screen redraws on each emission.
@@ -65,7 +67,16 @@ fun TasksScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Study & Deadline Planner") })
+            TopAppBar(
+                title = { Text("Study & Deadline Planner") },
+                // actions = buttons on the right of the top bar. This one
+                // only reports the wish to open Holidays, like onOpenTask.
+                actions = {
+                    TextButton(onClick = onOpenHolidays) {
+                        Text("Holidays")
+                    }
+                }
+            )
         }
     ) { innerPadding ->
         Column(
