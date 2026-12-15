@@ -78,6 +78,12 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
 
+    // --- WorkManager: work that must run even when the app is closed ---
+    // The ViewModel deck (slide "A coroutine belongs to an owner") names
+    // WorkManager as the owner of work that "should outlive a screen". It is
+    // used for the deadline reminder notification (feature 5).
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // --- Room: the local database (Storage and persistence deck) ---
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

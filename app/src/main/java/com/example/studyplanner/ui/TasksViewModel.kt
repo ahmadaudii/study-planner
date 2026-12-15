@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.studyplanner.data.TaskEntity
 import com.example.studyplanner.data.TaskRepository
+import com.example.studyplanner.reminders.ReminderScheduler
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -24,8 +25,16 @@ import java.util.UUID
  *
  * The UI reads uiState and calls addTask / toggle / updateTask / deleteTask.
  * It never writes state directly and never touches the repository.
+ *
+ * After each change it also keeps the task's deadline reminder in step
+ * (ReminderScheduler): save the task first, then book or cancel its
+ * reminder. "Coordinates the work" means exactly this: the ViewModel decides
+ * the order, the repository and the scheduler each do one job.
  */
-class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
+class TasksViewModel(
+    private val repository: TaskRepository,
+    private val reminders: ReminderScheduler
+) : ViewModel() {
 
     /**
      * The repository's Flow becomes screen state.
@@ -48,15 +57,16 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return
 
+        val task = TaskEntity(
+            id = UUID.randomUUID().toString(),
+            title = cleanTitle,
+            course = cleanCourse(course),
+            dueDate = dueDate
+        )
+
         viewModelScope.launch {
-            repository.save(
-                TaskEntity(
-                    id = UUID.randomUUID().toString(),
-                    title = cleanTitle,
-                    course = cleanCourse(course),
-                    dueDate = dueDate
-                )
-            )
+            repository.save(task)
+            reminders.update(task)
         }
     }
 
@@ -80,14 +90,17 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return
 
+        val updated = task.copy(
+            title = cleanTitle,
+            course = cleanCourse(course),
+            dueDate = dueDate
+        )
+
         viewModelScope.launch {
-            repository.save(
-                task.copy(
-                    title = cleanTitle,
-                    course = cleanCourse(course),
-                    dueDate = dueDate
-                )
-            )
+            repository.save(updated)
+            // Re-book with the new title and date, or cancel if the deadline
+            // was cleared.
+            reminders.update(updated)
         }
     }
 
@@ -95,6 +108,7 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
     fun deleteTask(task: TaskEntity) {
         viewModelScope.launch {
             repository.delete(task.id)
+            reminders.cancel(task.id)
         }
     }
 
@@ -108,6 +122,9 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
     fun toggle(task: TaskEntity) {
         viewModelScope.launch {
             repository.setCompleted(task.id, !task.completed)
+            // Ticked: the reminder is cancelled. Unticked: it is booked again
+            // if the deadline is today or later.
+            reminders.update(task.copy(completed = !task.completed))
         }
     }
 
@@ -119,9 +136,12 @@ class TasksViewModel(private val repository: TaskRepository) : ViewModel() {
          * constructor parameters directly instead of using a dependency
          * injection library, and this is the plain way to do that.
          */
-        fun provideFactory(repository: TaskRepository): ViewModelProvider.Factory =
+        fun provideFactory(
+            repository: TaskRepository,
+            reminders: ReminderScheduler
+        ): ViewModelProvider.Factory =
             viewModelFactory {
-                initializer { TasksViewModel(repository) }
+                initializer { TasksViewModel(repository, reminders) }
             }
     }
 }

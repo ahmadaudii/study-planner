@@ -1,13 +1,20 @@
 package com.example.studyplanner
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.example.studyplanner.data.AppDatabase
 import com.example.studyplanner.data.TaskRepository
 import com.example.studyplanner.data.holidays.HolidaysApi
 import com.example.studyplanner.data.holidays.HolidaysRemoteDataSource
 import com.example.studyplanner.data.holidays.HolidaysRepository
+import com.example.studyplanner.reminders.ReminderScheduler
+import com.example.studyplanner.reminders.createReminderChannel
 import com.example.studyplanner.ui.StudyPlannerApp
 import com.example.studyplanner.ui.theme.StudyPlannerTheme
 
@@ -27,6 +34,19 @@ import com.example.studyplanner.ui.theme.StudyPlannerTheme
  */
 class MainActivity : ComponentActivity() {
 
+    /**
+     * Asks the user "Allow Study Planner to send you notifications?".
+     *
+     * From Android 13 (API 33), showing notifications is a runtime
+     * permission: the app must ask, and the user may refuse. This launcher
+     * shows Android's own permission dialog. The answer needs no handling
+     * here: if the user refuses, the app works exactly the same, and the
+     * reminder job checks the permission itself before showing anything.
+     * It must be created as a property, before the Activity starts.
+     */
+    private val askNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -40,11 +60,30 @@ class MainActivity : ComponentActivity() {
             HolidaysRemoteDataSource(HolidaysApi.create())
         )
 
+        // Deadline reminders (feature 5): the notification channel, and the
+        // scheduler the ViewModel uses to book and cancel reminders.
+        createReminderChannel(this)
+        val reminders = ReminderScheduler(applicationContext)
+
+        // Ask for notification permission when the app is opened, only on
+        // Android 13+ and only while it is not granted. Not again after a
+        // rotation (then savedInstanceState is not null). If the user refuses,
+        // the next launch asks again; after two refusals Android itself stops
+        // showing the question, and the user can still allow it in Settings.
+        if (savedInstanceState == null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
         setContent {
             StudyPlannerTheme {
                 StudyPlannerApp(
                     repository = repository,
-                    holidaysRepository = holidaysRepository
+                    holidaysRepository = holidaysRepository,
+                    reminders = reminders
                 )
             }
         }

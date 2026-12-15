@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.studyplanner.data.TaskRepository
 import com.example.studyplanner.data.holidays.HolidaysRepository
+import com.example.studyplanner.reminders.ReminderScheduler
 
 /**
  * The whole app: three screens and the way between them.
@@ -32,7 +33,8 @@ import com.example.studyplanner.data.holidays.HolidaysRepository
 @Composable
 fun StudyPlannerApp(
     repository: TaskRepository,
-    holidaysRepository: HolidaysRepository
+    holidaysRepository: HolidaysRepository,
+    reminders: ReminderScheduler
 ) {
 
     // One ViewModel for both screens, because both show the same tasks.
@@ -40,7 +42,7 @@ fun StudyPlannerApp(
     // get the very same object (ViewModel/MVVM deck: pass the repository in
     // through the factory, no dependency injection library).
     val viewModel: TasksViewModel = viewModel(
-        factory = TasksViewModel.provideFactory(repository)
+        factory = TasksViewModel.provideFactory(repository, reminders)
     )
 
     val navController = rememberNavController()
